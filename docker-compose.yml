@@ -1,0 +1,43 @@
+# =============================================================================
+# Docker Compose — RAG Document Q&A System
+# =============================================================================
+# Orchestrates the backend (FastAPI + RAG pipeline) and frontend (React).
+#
+# Usage:
+#   OPENAI_API_KEY=sk-... docker-compose up --build
+#
+# The backend runs on port 8000, the frontend on port 5173 (dev) or 80 (prod).
+# =============================================================================
+
+services:
+  # ─── Backend: FastAPI + FAISS + sentence-transformers ───
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    ports:
+      - "8000:8000"
+    environment:
+      - OPENAI_API_KEY=${OPENAI_API_KEY}
+      - GROQ_API_KEY=${GROQ_API_KEY}
+    volumes:
+      # Persist the SQLite database across container restarts.
+      - backend-data:/app/data
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/history')"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  # ─── Frontend: React (Vite dev server) ───
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      - backend
+
+volumes:
+  backend-data:
